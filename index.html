@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phishing URL & Link Inspector</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+            display: flex;
+            justify-content: center;
+            padding: 35px 16px;
+            margin: 0;
+        }
+        .container {
+            background: #1e293b;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+            width: 100%;
+            max-width: 480px;
+            border: 1px solid #334155;
+        }
+        h2 { margin: 0 0 6px; color: #38bdf8; text-align: center; }
+        p.subtitle { text-align: center; font-size: 13px; color: #94a3b8; margin-bottom: 20px; }
+        input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: #fff;
+            font-size: 14px;
+            box-sizing: border-box;
+            margin-bottom: 12px;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #0284c7;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 15px;
+            cursor: pointer;
+        }
+        button:hover { background: #0369a1; }
+        .samples {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .sample-btn {
+            background: #334155;
+            font-size: 12px;
+            padding: 7px;
+            font-weight: normal;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 16px;
+            border-radius: 8px;
+            display: none;
+        }
+        .safe { background: rgba(22, 163, 74, 0.15); border: 1px solid #22c55e; }
+        .warning { background: rgba(234, 179, 8, 0.15); border: 1px solid #eab308; }
+        .danger { background: rgba(220, 38, 38, 0.15); border: 1px solid #ef4444; }
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .safe .badge { background: #22c55e; color: #052e16; }
+        .warning .badge { background: #eab308; color: #422006; }
+        .danger .badge { background: #ef4444; color: #fff; }
+        ul { padding-left: 18px; margin: 8px 0 0; font-size: 13.5px; line-height: 1.6; }
+        .meta { font-size: 12px; color: #cbd5e1; margin-top: 10px; border-top: 1px solid #334155; padding-top: 8px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🛡️ Phishing URL Inspector</h2>
+    <p class="subtitle">Analyze suspicious links for security red flags before clicking</p>
+
+    <input type="text" id="urlInput" placeholder="Paste URL (e.g. http://paypa1-secure.xyz/login)">
+    <button onclick="analyzeURL()">Scan Link</button>
+
+    <div class="samples">
+        <button class="sample-btn" onclick="testSample('https://github.com/mannusahu9571-v')">Test Safe URL</button>
+        <button class="sample-btn" onclick="testSample('http://192.168.1.45/sbi-kyc-update@verify.tk')">Test Phishing URL</button>
+    </div>
+
+    <div id="result"></div>
+</div>
+
+<script>
+    function testSample(url) {
+        document.getElementById('urlInput').value = url;
+        analyzeURL();
+    }
+
+    function analyzeURL() {
+        let raw = document.getElementById('urlInput').value.trim();
+        const resultBox = document.getElementById('result');
+
+        if (!raw) {
+            alert('Please enter a URL to scan!');
+            return;
+        }
+
+        if (!/^https?:\/\//i.test(raw)) {
+            raw = 'http://' + raw;
+        }
+
+        let parsed;
+        try {
+            parsed = new URL(raw);
+        } catch (e) {
+            alert('Invalid URL format!');
+            return;
+        }
+
+        const host = parsed.hostname.toLowerCase();
+        const full = raw.toLowerCase();
+        let score = 0;
+        let flags = [];
+
+        if (parsed.protocol !== 'https:') {
+            score += 2;
+            flags.push('Uses insecure HTTP protocol (no SSL/TLS encryption).');
+        }
+        if (/^(\d{1,3}\.){3}\d{1,3}$/.test(host)) {
+            score += 3;
+            flags.push('Uses raw IP address instead of a registered domain name.');
+        }
+        if (raw.includes('@')) {
+            score += 3;
+            flags.push('Contains "@" symbol (used to obscure the real destination domain).');
+        }
+        if (host.split('.').length > 3) {
+            score += 2;
+            flags.push('Excessive subdomains detected (common brand-spoofing tactic).');
+        }
+        if (/\.(xyz|tk|ml|ga|cf|gq|top|zip|click)$/i.test(host)) {
+            score += 2;
+            flags.push('Uses high-risk/free Top-Level Domain (TLD) frequently abused in phishing.');
+        }
+        if (/(login|verify|kyc|update|secure|bank|account|free|prize|bonus)/i.test(full) && score > 0) {
+            score += 2;
+            flags.push('Contains high-urgency phishing keywords (login, verify, kyc, bank, etc.).');
+        }
+        if (raw.length > 75) {
+            score += 1;
+            flags.push('Unusually long URL (' + raw.length + ' chars) used to hide suspicious parameters.');
+        }
+
+        let statusClass = 'safe';
+        let label = 'LOW RISK (LIKELY SAFE)';
+        if (score >= 4) {
+            statusClass = 'danger';
+            label = 'HIGH RISK (PHISHING ALERT)';
+        } else if (score >= 2) {
+            statusClass = 'warning';
+            label = 'MEDIUM RISK (SUSPICIOUS)';
+        }
+
+        if (flags.length === 0) {
+            flags.push('Uses HTTPS encryption and clean domain structure. Always verify sender identity.');
+        }
+
+        resultBox.className = statusClass;
+        resultBox.style.display = 'block';
+        resultBox.innerHTML = `
+            <span class="badge">${label} • Risk Score: ${score}/10</span>
+            <ul>${flags.map(f => `<li>${f}</li>`).join('')}</ul>
+            <div class="meta"><strong>Host Domain:</strong> ${host} | <strong>Protocol:</strong> ${parsed.protocol.replace(':', '').toUpperCase()}</div>
+        `;
+    }
+</script>
+
+</body>
+</html>
