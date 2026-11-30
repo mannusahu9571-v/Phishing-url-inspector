@@ -144,7 +144,9 @@
             score += 3;
             flags.push('Contains "@" symbol (used to obscure the real destination domain).');
         }
-        if (host.split('.').length > 3) {
+        const cleanHost = host.replace(/^www\./, '').replace(/\.(co|org|gov|ac|nic|edu|res|net)\.in$/, '.in');
+if (cleanHost.split('.').length > 2) {
+
             score += 2;
             flags.push('Excessive subdomains detected (common brand-spoofing tactic).');
         }
